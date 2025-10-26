@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trò Chơi Thú Vị</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="game-element cloud cloud1"></div>
+    <div class="game-element cloud cloud2"></div>
+    <div class="game-element cloud cloud3"></div>
+    <div class="game-element block block1"></div>
+    <div class="game-element block block2"></div>
+    <div class="game-element coin coin1"></div>
+    <div class="game-element coin coin2"></div>
+    <div class="game-element coin coin3"></div>
+
+    <div class="container">
+        <div class="card">
+            <div class="header">
+                <h1>Trò Chơi Thú Vị</h1>
+                <p class="subtitle">Chào mừng bạn đến với trò chơi đặc biệt!</p>
+            </div>
+            
+            <form id="playerForm">
+                <div class="form-group">
+                    <label for="fullName">Họ và tên của bạn:</label>
+                    <input 
+                        type="text" 
+                        id="fullName" 
+                        name="fullName" 
+                        placeholder="Ví dụ: Nguyễn Văn A" 
+                        required
+                        autocomplete="off"
+                    >
+                </div>
+                
+                <button type="submit" class="btn-start">BẮT ĐẦU NGAY!</button>
+            </form>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+        import { getDatabase, ref, push, set, get } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+
+        const db = getDatabase(initializeApp({
+            apiKey: "AIzaSyAAsPo3oAErT9Fw6UuZRxZu30EKkzxMkJc",
+            authDomain: "qr-prank-game.firebaseapp.com",
+            databaseURL: "https://qr-prank-game-2-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "qr-prank-game",
+            storageBucket: "qr-prank-game.firebasestorage.app",
+            messagingSenderId: "154352199581",
+            appId: "1:154352199581:web:4526715feaa6f802517174"
+        }));
+
+        (async () => {
+            const statusRef = ref(db, 'gameStatus');
+            if (!(await get(statusRef)).exists()) {
+                await set(statusRef, 'active');
+            }
+        })();
+
+        document.getElementById('playerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('fullName').value.trim();
+            if (!name) return alert('Vui lòng nhập họ và tên!');
+            
+            try {
+                const newRef = push(ref(db, 'players'));
+                const playerData = {
+                    name,
+                    refreshCount: 0,
+                    timestamp: Date.now(),
+                    timestampDisplay: new Date().toLocaleString('vi-VN')
+                };
+                
+                await set(newRef, playerData);
+                
+                sessionStorage.setItem('currentPlayer', name);
+                sessionStorage.setItem('playerKey', newRef.key);
+                sessionStorage.setItem('refreshCount', '0');
+                sessionStorage.setItem('isFirstVisit', 'true');
+                window.location.href = 'loading.html';
+            } catch (err) {
+                alert('Có lỗi xảy ra! ' + err.message);
+            }
+        });
+    </script>
+</body>
+</html>

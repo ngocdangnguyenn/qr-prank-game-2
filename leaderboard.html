@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bảng Xếp Hạng - Tất Cả Người Chơi</title>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        .full-leaderboard {
+            max-width: 700px; 
+            margin: 0 auto;
+        }
+
+        .stats-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .stat-card {
+            padding: 1.25rem;
+            border-radius: 12px;
+            text-align: center;
+            font-weight: 800;
+            box-shadow: 0 6px 0 #000;
+            border: 4px solid #000;
+        }
+
+        .stat-card.green { background: #33ff33; color: #000; box-shadow: 0 8px 0 #1a8c1a; }
+        .stat-card.pink  { background: #ff69b4; color: #000; box-shadow: 0 8px 0 #b23a66; }
+        .stat-card.gold  { background: #ffd700; color: #000; box-shadow: 0 8px 0 #b8860b; }
+
+        .stat-card h3 { margin: 0; font-size: 2rem; }
+        .stat-card p { margin-top: 0.5rem; font-size: 0.95rem; color: #000; }
+
+        @media print { .action-buttons { display: none; } }
+        .action-buttons #hostActionBtn { flex: 1; min-width: 160px; }
+    </style>
+</head>
+<body>
+    <div class="game-element cloud cloud1"></div>
+    <div class="game-element cloud cloud2"></div>
+    <div class="game-element cloud cloud3"></div>
+    <div class="game-element block block1"></div>
+    <div class="game-element block block2"></div>
+    <div class="game-element coin coin1"></div>
+    <div class="game-element coin coin2"></div>
+    <div class="game-element coin coin3"></div>
+
+    <div class="container">
+        <div class="card full-leaderboard">
+            <div class="header">
+                <h1>BẢNG XẾP HẠNG</h1>
+                <p class="subtitle">Những người bị lừa nhiều nhất! 😂</p>
+            </div>
+            
+            <div class="stats-cards">
+                <div class="stat-card green">
+                    <h3 id="totalPlayers">0</h3>
+                    <p>Tổng Người Chơi</p>
+                </div>
+                <div class="stat-card pink">
+                    <h3 id="latestPlayer" style="font-size: 1.2rem;">---</h3>
+                    <p>Người Chơi Mới Nhất</p>
+                </div>
+            </div>
+            
+            <div class="table-container">
+                <table class="leaderboard-table">
+                    <thead>
+                        <tr>
+                            <th>Hạng</th>
+                            <th>Họ và Tên</th>
+                            <th>Số Lần Refresh</th>
+                        </tr>
+                    </thead>
+                    <tbody id="allPlayersBody"></tbody>
+                </table>
+            </div>
+            
+            <div class="action-buttons">
+                <button id="hostLoginBtn" style="background:#ff69b4; color:#000; border-color:#000; box-shadow:0 6px 0 #b23a66;" class="btn-secondary">Đăng nhập Host</button>
+                <button id="hostActionBtn" class="btn-primary" style="display:none;">Đang tải...</button>
+                <button onclick="window.location.href='index.html'" style="background:#00d9ff; color:#000; border-color:#000; box-shadow:0 6px 0 #006d7a;" class="btn-secondary">Về Trang Chủ</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+        import { getDatabase, ref, onValue, query, orderByChild, remove, set } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAAsPo3oAErT9Fw6UuZRxZu30EKkzxMkJc",
+            authDomain: "qr-prank-game.firebaseapp.com",
+            databaseURL: "https://qr-prank-game-2-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "qr-prank-game",
+            storageBucket: "qr-prank-game.firebasestorage.app",
+            messagingSenderId: "154352199581",
+            appId: "1:154352199581:web:4526715feaa6f802517174"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const database = getDatabase(app);
+        
+        let allPlayers = [];
+        let gameStatus = 'active';
+        
+        const gameStatusRef = ref(database, 'gameStatus');
+        onValue(gameStatusRef, (snapshot) => {
+            gameStatus = snapshot.val() || 'active';
+            updateHostButtons();
+        });
+
+        function updateHostButtons() {
+            const hostAction = document.getElementById('hostActionBtn');
+            if (!hostAction) return;
+            
+            const isAuthenticated = sessionStorage.getItem('hostAuth') === '1';
+            if (!isAuthenticated) {
+                hostAction.style.display = 'none';
+                return;
+            }
+            
+            if (gameStatus === 'active') {
+                hostAction.style.display = '';
+                hostAction.className = 'btn-primary';
+                hostAction.textContent = 'Kết Thúc';
+                hostAction.onclick = async function() {
+                    if (!confirm('KẾT THÚC TRÒ CHƠI?\n\nHọc sinh sẽ thấy TOÀN BỘ bảng xếp hạng!')) return;
+                    try { await set(gameStatusRef, 'ended'); alert('Đã kết thúc!'); } catch(e){ console.error(e); alert('Lỗi khi kết thúc'); }
+                };
+            } else {
+                hostAction.style.display = '';
+                hostAction.className = 'btn-danger';
+                hostAction.textContent = 'Bắt Đầu Lại';
+                hostAction.onclick = async function() {
+                    if (!confirm('BẮT ĐẦU LẠI TRÒ CHƠI?\n\nSẽ XÓA TẤT CẢ dữ liệu người chơi cũ và bắt đầu lại từ đầu!')) return;
+                    try {
+                        const playersRefLocal = ref(database, 'players');
+                        await remove(playersRefLocal);
+                        await set(gameStatusRef, 'active');
+                        alert('Đã xóa dữ liệu và bắt đầu lại!');
+                        window.location.reload();
+                    } catch(e) { console.error(e); alert('Lỗi khi reset'); }
+                };
+            }
+        }
+
+        const playersRef = ref(database, 'players');
+        const playersQuery = query(playersRef, orderByChild('refreshCount'));
+        
+        onValue(playersQuery, (snapshot) => {
+            allPlayers = [];
+            snapshot.forEach((childSnapshot) => {
+                allPlayers.push(childSnapshot.val());
+            });
+            
+            allPlayers.reverse();
+            
+            updateStats();
+            displayPlayers(allPlayers);
+        });
+        
+        function updateStats() {
+            document.getElementById('totalPlayers').textContent = allPlayers.length;
+            
+            if (allPlayers.length > 0) {
+                const latest = allPlayers[allPlayers.length - 1];
+                document.getElementById('latestPlayer').textContent = latest.name;
+            }
+        }
+        
+        function displayPlayers(players) {
+            const tbody = document.getElementById('allPlayersBody');
+            
+            if (players.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="3" class="no-data">Không có dữ liệu!</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = '';
+            players.forEach((player, index) => {
+                const row = document.createElement('tr');
+                
+                if (index === 0) row.classList.add('rank-1');
+                else if (index === 1) row.classList.add('rank-2');
+                else if (index === 2) row.classList.add('rank-3');
+                
+                let rankDisplay = index + 1;
+                if (index === 0) rankDisplay = '🥇 1';
+                else if (index === 1) rankDisplay = '🥈 2';
+                else if (index === 2) rankDisplay = '🥉 3';
+                
+                row.innerHTML = `
+                    <td>${rankDisplay}</td>
+                    <td>${player.name}</td>
+                    <td><strong>${player.refreshCount || 0} lần</strong></td>
+                `;
+                
+                tbody.appendChild(row);
+            });
+        }
+    </script>
+    <script>
+        (function(){
+            const HOST_PASSWORD = '1234';
+            const hostLoginBtn = document.getElementById('hostLoginBtn');
+            const hostActionBtn = document.getElementById('hostActionBtn');
+
+            function setAuthenticated(state) {
+                sessionStorage.setItem('hostAuth', state ? '1' : '0');
+                hostActionBtn.style.display = state ? '' : 'none';
+                hostLoginBtn.textContent = state ? 'Đăng xuất Host' : 'Đăng nhập Host';
+                if (state && typeof updateHostButtons === 'function') {
+                    try { updateHostButtons(); } catch (e) {}
+                }
+            }
+
+            function checkSessionAuth() {
+                return sessionStorage.getItem('hostAuth') === '1';
+            }
+
+            hostLoginBtn.addEventListener('click', () => {
+                if (checkSessionAuth()) {
+                    if (confirm('Bạn muốn đăng xuất khỏi chế độ Host?')) {
+                        setAuthenticated(false);
+                    }
+                    return;
+                }
+
+                const pw = prompt('Nhập mật khẩu Host để mở khóa điều khiển:');
+                if (!pw) return;
+                if (pw === HOST_PASSWORD) {
+                    setAuthenticated(true);
+                    alert('Đã đăng nhập Host thành công!');
+                } else {
+                    alert('Mật khẩu không đúng.');
+                }
+            });
+
+            if (checkSessionAuth()) {
+                setAuthenticated(true);
+            }
+        })();
+    </script>
+</body>
+</html>
